@@ -20,8 +20,25 @@ else Q <= {Q[2:0], sin};   // shift left, sin enters at LSB
 Serial output: sout = Q[3]   (the bit about to be shifted out)
 
 ## Design / RTL Program
-
-Testbench Program
+// gedit shift_reg.v
+ 
+module shift_reg (
+    input  wire       clk,   // clock
+    input  wire       rst,   // asynchronous active-high reset
+    input  wire       sin,   // serial input
+    output wire       sout,  // serial output (MSB, about to shift out)
+    output reg  [3:0] Q      // parallel output
+);
+    always @(posedge clk or posedge rst) begin
+        if (rst)
+            Q <= 4'b0000;
+        else
+            Q <= {Q[2:0], sin};   // shift left, sin enters at LSB
+    end
+ 
+    assign sout = Q[3];
+endmodule
+#Testbench Program
 
 
 
@@ -34,7 +51,56 @@ Register contents after each active clock edge (sin sequence = 1, 0, 1, 1)
 ## Simulation Procedure
 
 STEP 1 – Open Terminal
-Open a terminal in the experiment folder.
+Open a terminal in the experiment folder.gedit tb6.v
+ 
+module tb6;
+    reg  clk, rst, sin;
+    wire sout;
+    wire [3:0] Q;
+ 
+    // Instantiate the shift register
+    shift_reg uut (
+        .clk(clk),
+        .rst(rst),
+        .sin(sin),
+        .sout(sout),
+        .Q(Q)
+    );
+ 
+    // ---- Clock generation: 10 time-unit period ----
+    initial clk = 0;
+    always #5 clk = ~clk;
+ 
+    initial begin
+        // ---- VCD dump setup ----
+        $dumpfile("shift_reg.vcd");   // name of the VCD file to be generated
+        $dumpvars(0, tb6);              // dump all signals in this testbench hierarchy
+ 
+        $monitor("Time=%0t rst=%b clk=%b sin=%b | Q=%b sout=%b",
+                  $time, rst, clk, sin, Q, sout);
+ 
+        // ---- Apply asynchronous reset ----
+        rst = 1; sin = 0;
+        #7  rst = 0;
+ 
+        // ---- Serially shift in the bit pattern 1 0 1 1 ----
+        @(negedge clk); sin = 1;
+        @(negedge clk); sin = 0;
+        @(negedge clk); sin = 1;
+        @(negedge clk); sin = 1;
+ 
+        // ---- Hold sin = 0 and observe the pattern shift out ----
+        @(negedge clk); sin = 0;
+        @(negedge clk);
+        @(negedge clk);
+ 
+        // ---- Apply reset again mid-simulation ----
+        @(negedge clk); rst = 1;
+        @(negedge clk); rst = 0; sin = 1;
+ 
+        #20 $finish;
+    end
+endmodule
 
 STEP 2 – Load Synopsys Environment
 source /synopsys/start.sh
@@ -84,12 +150,14 @@ The design was compiled and simulated using Synopsys VCS, and the functionality 
 ## Output
 
 
+<img width="1558" height="861" alt="WhatsApp Image 2026-11-20 at 9 31 19 PM (1)" src="https://github.com/user-attachments/assets/841bd8c3-08ae-45e5-be41-86ff5084ec5c" />
 
 ## Viva-Voce Questions
 
 ●	What is a shift register, and what are its four basic types (SISO, SIPO, PISO, PIPO)?
 
-●	How does a SIPO shift register differ from a PISO shift register?
+●	How does a SIPO shift register differ from <img width="1558" height="861" alt="WhatsApp Image 2026-11-20 at 9 31 19 PM (1)" src="https://github.com/user-attachments/assets/c99b9075-69a0-4c0f-a286-f49bae2716fd" />
+a PISO shift register?
 
 ●	How many clock pulses are required to fully load a 4-bit SIPO shift register with serial data?
 
